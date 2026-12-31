@@ -2160,13 +2160,32 @@
         p.facingY = dy / dist;
       }
 
+      const DIVE_TIME = 0.9;
+
+      function startDive(p, targetY) {
+        if (p.dive > 0) return;
+        p.dive = DIVE_TIME;
+        p.diveTo = targetY;
+        p.diveDir = targetY < p.y ? -1 : 1;
+      }
+
       function updateKeeper(p, dt) {
         const level = levelFor(p.team);
         const b = state.ball;
         const isHome = p.team === "home";
         const ownX = isHome ? WORLD.pitchLeft : WORLD.pitchRight;
         const dir = isHome ? 1 : -1;
-        p.dive = Math.max(0, (p.dive || 0) - dt);
+        // Caído no chão: desliza até onde se jogou e só levanta quando o tempo acaba
+        if (p.dive > 0) {
+          const sliding = DIVE_TIME - p.dive < 0.28 && b.owner !== p;
+          const left = (p.diveTo === undefined ? p.y : p.diveTo) - p.y;
+          p.vx = 0;
+          p.vy = sliding ? Math.sign(left) * Math.min(level.dive, Math.abs(left) / Math.max(dt, 0.001)) : 0;
+          p.facingX = dir;
+          p.facingY = 0;
+          p.hold = 0;
+          return;
+        }
 
         if (b.owner === p) {
           p.vx = 0;
@@ -2194,7 +2213,7 @@
             tx = p.x;
             ty = WORLD.pitchMidY + clamp(b.y + b.vy * t - WORLD.pitchMidY, -60, 60);
             spd = level.dive;
-            if (Math.abs(ty - p.y) > 14 && t < 0.35) p.dive = 0.25;
+            if (Math.abs(ty - p.y) > 14 && t < 0.35) startDive(p, ty);
           } else {
             tx = p.x;
             ty = p.y;
@@ -2403,6 +2422,7 @@
           if (p.stealCooldown > 0) p.stealCooldown = Math.max(0, p.stealCooldown - dt);
           if (p.lungeTimer > 0) p.lungeTimer = Math.max(0, p.lungeTimer - dt);
           if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
+          if (p.dive > 0 && state.phase !== "goal") p.dive = Math.max(0, p.dive - dt);
           if (p.kickCooldown > 0) p.kickCooldown = Math.max(0, p.kickCooldown - dt);
 
           if (state.phase === "goal") {
@@ -2678,10 +2698,17 @@
           const speed = isHumanTeam(keeper.team) ? 140 : { easy: 78, medium: 98, hard: 110 }[state.aiDiff];
           const move = Math.min(Math.abs(dy), speed * dt);
           keeper.y += Math.sign(dy) * move;
-          if (Math.abs(goalY) > 10) keeper.dive = 0.6;
+          if (Math.abs(goalY) > 10) {
+            keeper.diveDir = Math.sign(goalY);
+            keeper.dive = Math.max(0.45, DIVE_TIME - pens.t); // fica no chão depois do salto
+          }
           if (k < 1) return;
 
           if (!pens.result) pens.result = Math.abs(keeper.y - b.y) <= 16 ? "saved" : "goal";
+          if (pens.result === "saved" && !keeper.dive) {
+            keeper.diveDir = b.y < keeper.y ? -1 : 1;
+            keeper.dive = 0.45;
+          }
           pens.kicks[pens.turn].push(pens.result);
           pens.stage = "result";
           pens.t = 0;
@@ -2967,12 +2994,14 @@
 
           // Captura de bola por jogadores
           let bestCandidate = null;
-          let bestDist = 21;
+          let bestDist = Infinity;
           for (const p of state.players) {
             if (p.kickCooldown > 0 || p.stunTimer > 0) continue;
             if (b.z > (p.role === "gk" ? 56 : 32)) continue;
             const d = Math.hypot(p.x - b.x, p.y - b.y);
-            if (d < bestDist) {
+            // Esticado no salto, o goleiro alcança um pouco mais
+            const reach = p.dive > DIVE_TIME - 0.4 ? 23 : 21;
+            if (d < reach && d < bestDist) {
               bestDist = d;
               bestCandidate = p;
             }
@@ -2984,6 +3013,7 @@
                 state.stats[b.shot.team].onTarget += 1;
                 state.counters.save += 1;
                 Sound.crowdSwell(0.5);
+                startDive(bestCandidate, b.y); // defendeu: cai com a bola
               }
               b.shot = null;
             }
@@ -3059,6 +3089,8 @@
             x: p.x,
             y: p.y,
             stride: p.stride,
+            dive: p.dive,
+            diveDir: p.diveDir,
             facingX: p.facingX
           }))
         });
@@ -3343,16 +3375,32 @@
         const kit = kits[p.team];
         const shirt = p.role === "gk" ? kit.gk : kit.shirt;
         const face = p.facingX < 0 ? -1 : 1;
-        const swing = Math.sin(p.stride) * 6;
-        const bob = Math.abs(Math.cos(p.stride)) * 1.5;
+        // Mergulho do goleiro: deita, fica no chão e levanta (tilt vai de 0 a 1)
+        const diving = p.dive > 0;
+        const since = diving ? DIVE_TIME - p.dive : 0;
+        const tilt = diving ? clamp(Math.min((since + 0.03) / 0.14, p.dive / 0.2), 0, 1) : 0;
+        const swing = diving ? 0 : Math.sin(p.stride) * 6;
+        const bob = diving ? 0 : Math.abs(Math.cos(p.stride)) * 1.5;
 
         ctx.save();
         ctx.translate(p.x, p.y);
 
         ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
         ctx.beginPath();
-        ctx.ellipse(0, 1, 13, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1, 13 + 16 * tilt, 5.5 + 1.5 * tilt, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // Poeira quando o goleiro bate no chão
+        if (diving && since > 0.24 && since < 0.55) {
+          const k = (since - 0.24) / 0.31;
+          ctx.fillStyle = `rgba(214, 196, 150, ${0.6 * (1 - k)})`;
+          ctx.beginPath();
+          for (const side of [-1, 1]) {
+            ctx.moveTo(side * (20 + 16 * k), 0);
+            ctx.arc(side * (20 + 16 * k), -2 * k, 3 + 5 * k, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
 
         if (markerColor) {
           ctx.strokeStyle = markerColor;
@@ -3363,7 +3411,13 @@
         }
 
         if (p.cheer) ctx.translate(0, -Math.abs(Math.sin(p.stride * 1.3)) * 9);
-        if (p.dive > 0) ctx.rotate(face * 0.95);
+        if (diving) {
+          // A cabeça vai para o lado do salto; o corpo fica centrado onde o goleiro está
+          const angle = face * (Math.PI / 2 + (p.diveDir < 0 ? -0.42 : 0.42)) * tilt;
+          const hop = since < 0.3 ? Math.sin((since / 0.3) * Math.PI) * 12 : 0;
+          ctx.translate(-22 * Math.sin(angle), tilt * (22 * Math.cos(angle) - 7) - hop);
+          ctx.rotate(angle);
+        }
         else if (p.lungeTimer > 0) ctx.rotate(face * 0.45);
         else if (p.stunTimer > 0) ctx.rotate(-face * 0.35);
 
@@ -3399,11 +3453,24 @@
         ctx.strokeStyle = shirt;
         ctx.lineWidth = 4.5;
         ctx.beginPath();
+        const handX = diving ? 8 : p.cheer ? 13 : 12;
+        const handY = diving ? -52 : p.cheer ? -43 : -22;
         ctx.moveTo(-8, -31);
-        ctx.lineTo(p.cheer ? -13 : -12 - swing * 0.35, p.cheer ? -43 : -22);
+        ctx.lineTo(diving || p.cheer ? -handX : -handX - swing * 0.35, handY);
         ctx.moveTo(8, -31);
-        ctx.lineTo(p.cheer ? 13 : 12 - swing * 0.35, p.cheer ? -43 : -22);
+        ctx.lineTo(diving || p.cheer ? handX : handX - swing * 0.35, handY);
         ctx.stroke();
+        if (p.role === "gk") {
+          // Luvas
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          for (const side of [-1, 1]) {
+            const gx = side * handX - (diving || p.cheer ? 0 : swing * 0.35);
+            ctx.moveTo(gx + 3.4, handY);
+            ctx.arc(gx, handY, 3.4, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
         ctx.restore();
 
         ctx.fillStyle = shirt;
@@ -4472,8 +4539,9 @@
             r(p.facingX * 100),
             r((p.facingY || 0) * 100),
             r(p.stride * 10),
-            (p.lungeTimer > 0 ? 1 : 0) | (p.stunTimer > 0 ? 2 : 0) | (p.cheer ? 4 : 0) | (p.dive > 0 ? 8 : 0),
-            r(p.stamina === undefined ? 100 : p.stamina)
+            (p.lungeTimer > 0 ? 1 : 0) | (p.stunTimer > 0 ? 2 : 0) | (p.cheer ? 4 : 0),
+            r(p.stamina === undefined ? 100 : p.stamina),
+            r((p.dive || 0) * 100) * (p.diveDir < 0 ? -1 : 1)
           ]),
           b: frame ? [r(frame.bx), r(frame.by), r(frame.bz)] : [r(b.x), r(b.y), r(b.z)],
           o: frame || !b.owner ? -1 : state.players.indexOf(b.owner),
@@ -4521,7 +4589,7 @@
           at: performance.now(),
           p: d.p.map((q) => {
             const v = Array.isArray(q) ? q : [];
-            return [num(v[0], -200, 1400), num(v[1], -200, 900), num(v[2], -100, 100) / 100, num(v[3], -100, 100) / 100, num(v[4], 0, 1e9) / 10, num(v[5], 0, 15), num(v[6], 0, 100)];
+            return [num(v[0], -200, 1400), num(v[1], -200, 900), num(v[2], -100, 100) / 100, num(v[3], -100, 100) / 100, num(v[4], 0, 1e9) / 10, num(v[5], 0, 15), num(v[6], 0, 100), num(v[7], -100, 100) / 100];
           }),
           b: [num(d.b[0], -300, 1500), num(d.b[1], -300, 1000), num(d.b[2], 0, 500)]
         };
@@ -4600,7 +4668,8 @@
           p.lungeTimer = v[5] & 1 ? 1 : 0;
           p.stunTimer = v[5] & 2 ? 1 : 0;
           p.cheer = (v[5] & 4) > 0;
-          p.dive = v[5] & 8 ? 1 : 0;
+          p.dive = Math.abs(v[7]);
+          p.diveDir = v[7] < 0 ? -1 : 1;
           p.stamina = v[6];
         });
         const ball = state.ball;
