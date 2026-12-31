@@ -9,6 +9,11 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Futebol Arena Pro 5v5" />
+  <meta property="og:description" content="Jogue futebol 5 contra 5 direto no navegador, de graça e sem instalar nada." />
+  <meta property="og:url" content="https://rafaelwaynne.github.io/futebol-arena-pro/" />
+  <meta property="og:image" content="https://rafaelwaynne.github.io/futebol-arena-pro/icon-512.png" />
   <title>Futebol Arena Pro 5v5</title>
   <meta name="claude:search" content="Jogo de futebol 5 contra 5 em 2.5D, em português, para jogar no navegador. Uma pessoa contra a IA ou duas no mesmo teclado, com toque ou teclado, escolha de times, gol de ouro, replay e estatísticas. Visual de estádio verde-escuro à noite. Soccer arcade game." />
   <style>
@@ -611,10 +616,16 @@
       }
     }
 
-    .install-btn {
-      width: 100%;
+    .menu-extras {
       margin-top: 10px;
+    }
+
+    .menu-extras .pill-btn {
       min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
     }
 
     .install-steps {
@@ -792,7 +803,10 @@
         </div>
 
         <button id="btnStartMatch" class="primary-cta" type="button">Iniciar Partida</button>
-        <button id="btnInstall" class="pill-btn install-btn" type="button">Adicionar à tela inicial</button>
+        <div class="pill-row menu-extras">
+          <a id="btnInvite" class="pill-btn" target="_blank" rel="noopener">Convidar amigos no WhatsApp</a>
+          <button id="btnInstall" class="pill-btn" type="button">Adicionar à tela inicial</button>
+        </div>
         <div class="help-foot">
           Toque: <strong>MOVER</strong> à esquerda · <strong>ROUBAR</strong> + ações à direita · Teclado P1: <strong>WASD</strong> + <strong>Z</strong> (Passe), <strong>X/Espaço</strong> (Chute), <strong>Shift</strong> (Sprint), <strong>Q</strong> (Trocar), <strong>E/C</strong> (Roubar) · P2: <strong>Setas</strong> + <strong>K/L/;/./M</strong>.
         </div>
@@ -2616,6 +2630,13 @@
         }
       }
 
+      // Convite: abre o WhatsApp com a mensagem pronta; a pessoa escolhe para quem mandar
+      const GAME_URL = "https://rafaelwaynne.github.io/futebol-arena-pro/";
+      function setupInvite() {
+        const text = "Bora jogar Futebol Arena Pro? É de graça e abre direto no navegador: " + GAME_URL;
+        $("btnInvite").href = "https://wa.me/?text=" + encodeURIComponent(text);
+      }
+
       // Adicionar à tela inicial: usa a instalação do navegador ou mostra o passo a passo
       function setupInstall() {
         const btn = $("btnInstall");
@@ -2839,6 +2860,7 @@
         renderTeamPickers();
         setupMenus();
         setupInstall();
+        setupInvite();
         setupTouch();
         setupKeyboard();
         updateHud();
