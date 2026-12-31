@@ -811,6 +811,22 @@
       min-height: 44px;
     }
 
+    #joinToast {
+      position: fixed;
+      left: 50%;
+      top: max(10px, env(safe-area-inset-top));
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: calc(100vw - 24px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(8, 18, 13, 0.97);
+      border: 2px solid var(--accent);
+      font-weight: 800;
+      text-align: center;
+      pointer-events: none;
+    }
+
     #callBox {
       position: fixed;
       left: 50%;
@@ -1054,6 +1070,8 @@
     <div id="eventBanner">
       <span id="eventBannerText">GOL!</span>
     </div>
+
+    <div id="joinToast" role="status" hidden></div>
 
     <div id="callBox" role="alertdialog" aria-labelledby="callText" hidden>
       <div id="callText"></div>
@@ -4574,6 +4592,7 @@
           teamFromNet(d.team, "net-away");
           sendNet({ t: "start", home: teamForNet(state.picks.home), away: echoTeam(netTeams["net-away"]), golden: state.goldenGoal, dur: state.duration });
           startOnlineMatch();
+          showToast("Seu amigo acabou de entrar");
           return;
         }
         if (!Net.live) return;
@@ -5092,6 +5111,35 @@
         return performance.now() - (Friends.online.get(code) || -1e9) < 25000;
       }
 
+      // Aviso no topo; se chegarem vários, aparecem um de cada vez
+      const toast = { queue: [], timer: null, last: new Map() };
+
+      function showToast(text) {
+        toast.queue.push(text);
+        if (!toast.timer) nextToast();
+      }
+
+      function nextToast() {
+        const el = $("joinToast");
+        const text = toast.queue.shift();
+        el.hidden = !text;
+        toast.timer = null;
+        if (!text) return;
+        el.textContent = text;
+        toast.timer = setTimeout(nextToast, 3500);
+      }
+
+      // Avisa só na passagem de offline para online, no máximo uma vez por minuto por amigo
+      function markOnline(friend, justArrived) {
+        const was = isOnline(friend.code);
+        const now = performance.now();
+        Friends.online.set(friend.code, now);
+        if (was || now - (toast.last.get(friend.code) || -1e9) < 60000) return;
+        toast.last.set(friend.code, now);
+        showToast(friend.name + (justArrived ? " acabou de entrar" : " está online"));
+        Sound.whistle(false);
+      }
+
       function renderFriends() {
         const count = social.on ? social.list.filter((f) => isOnline(f.code)).length : 0;
         $("btnFriends").hidden = !social.on;
@@ -5129,7 +5177,8 @@
         conn.on("open", () => conn.send(msg));
         conn.on("data", (d) => {
           if (d && d.t === "here") {
-            Friends.online.set(code, performance.now());
+            const friend = friendByPeer(USER_PREFIX + code);
+            if (friend) markOnline(friend, false);
             renderFriends();
           }
           clearTimeout(limit);
@@ -5146,7 +5195,7 @@
       function onFriendData(conn, d) {
         const friend = friendByPeer(conn.peer);
         if (!friend || !d) return conn.close(); // quem não está na lista não recebe resposta
-        Friends.online.set(friend.code, performance.now());
+        markOnline(friend, true); // foi o amigo que procurou: acabou de abrir o jogo
         if (d.t === "call" && /^[A-Z2-9]{5}$/.test(d.room) && !Net.live) {
           Friends.caller = { room: d.room };
           setText("callText", friend.name + " chamou você para jogar!");
