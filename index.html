@@ -269,7 +269,6 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      pointer-events: auto;
     }
 
     #stealSideWrap {
@@ -661,6 +660,126 @@
       margin-top: 10px;
     }
 
+    .pill-btn.invite-btn {
+      background: linear-gradient(135deg, #22c55e, #10b981);
+      border-color: transparent;
+      color: #04130b;
+      flex-basis: 100%;
+    }
+
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 56px;
+      height: 56px;
+      flex: none;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--accent);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-avatar {
+      width: 26px;
+      height: 26px;
+      border-width: 1.5px;
+    }
+
+    .profile-fields {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #layoutBar {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(420px, calc(100vw - 16px));
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(8, 18, 13, 0.97);
+      border: 1px solid var(--gold);
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    #layoutBar .pill-row {
+      margin-top: 10px;
+    }
+
+    #layoutBar .pill-btn {
+      flex: 1 1 70px;
+      min-height: 44px;
+    }
+
+    body.editing-controls #topBar,
+    body.editing-controls #eventBanner {
+      visibility: hidden;
+    }
+
+    body.editing-controls #touchControls.dim {
+      opacity: 1;
+    }
+
+    body.editing-controls #stickZone,
+    body.editing-controls .act-btn {
+      outline: 2px dashed var(--gold);
+      outline-offset: 3px;
+      cursor: move;
+      touch-action: none;
+    }
+
+    .act-btn {
+      pointer-events: auto;
+    }
+
+    #msgPanel {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 96px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      width: min(360px, calc(100vw - 16px));
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(8, 18, 13, 0.96);
+      border: 1px solid var(--panel-border);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    #msgPanel .pill-btn {
+      min-height: 44px;
+    }
+
+    #msgBubble {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 134px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      max-width: calc(100vw - 16px);
+      padding: 8px 16px;
+      border-radius: 16px;
+      background: #f4fbf7;
+      color: #07130d;
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
     #onlineStatus {
       margin-bottom: 10px;
     }
@@ -847,6 +966,7 @@
     <!-- Placar e Controles Superiores -->
     <header id="topBar">
       <div class="score-team">
+        <img id="hudPhotoHome" class="avatar hud-avatar" alt="" hidden />
         <div id="hudCrestHome" class="score-crest"></div>
         <span id="hudNameHome" class="score-name">BRASIL</span>
       </div>
@@ -865,8 +985,10 @@
       <div class="score-team">
         <span id="hudNameAway" class="score-name">ARGENTINA</span>
         <div id="hudCrestAway" class="score-crest"></div>
+        <img id="hudPhotoAway" class="avatar hud-avatar" alt="" hidden />
       </div>
 
+      <button id="btnMsg" class="top-btn" type="button" title="Mensagens" aria-expanded="false" hidden>Msg</button>
       <button id="btnStats" class="top-btn" type="button" title="Estatísticas">Stats</button>
       <button id="btnAudio" class="top-btn active" type="button" title="Áudio">Som</button>
       <button id="btnRotate" class="top-btn" type="button" title="Tela Cheia / Girar">Tela</button>
@@ -877,6 +999,10 @@
     <div id="eventBanner">
       <span id="eventBannerText">GOL!</span>
     </div>
+
+    <!-- Mensagens prontas da partida online -->
+    <div id="msgPanel" hidden></div>
+    <div id="msgBubble" aria-live="polite" hidden></div>
 
     <!-- Controles de Toque -->
     <div id="touchControls">
@@ -928,6 +1054,21 @@
         </div>
 
         <div id="menuOptions">
+        <div class="section-block panel-box">
+          <div class="section-label">Meu perfil</div>
+          <div class="profile-row">
+            <img id="profilePhoto" class="avatar" alt="Sua foto" hidden />
+            <div class="profile-fields">
+              <input id="nickInput" class="text-field" type="text" maxlength="12" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off" spellcheck="false" />
+              <div class="pill-row">
+                <button id="btnPhoto" class="pill-btn" type="button">Escolher foto</button>
+                <button id="btnPhotoRemove" class="pill-btn" type="button" hidden>Tirar foto</button>
+              </div>
+            </div>
+          </div>
+          <input id="photoInput" type="file" accept="image/*" hidden />
+          <p id="profileNote" class="modal-sub" aria-live="polite">A foto e o apelido ficam só neste aparelho. Ninguém recebe.</p>
+        </div>
         <div class="section-block">
           <div class="section-label">Modo de Jogo</div>
           <div class="pill-row" id="modeOptions">
@@ -946,14 +1087,15 @@
           <p id="onlineStatus" aria-live="polite"></p>
           <div id="roomCode" class="room-code" hidden></div>
           <div class="pill-row" id="onlineStart">
-            <button id="btnCreateRoom" class="pill-btn" type="button">Criar sala</button>
+            <a id="btnInviteFriend" class="pill-btn invite-btn" href="https://wa.me/" target="_blank" rel="noopener">Convidar amigo pelo WhatsApp</a>
+            <button id="btnCreateRoom" class="pill-btn" type="button">Criar sala sem WhatsApp</button>
           </div>
           <div class="pill-row" id="onlineJoin">
             <input id="roomInput" class="text-field" type="text" maxlength="5" placeholder="Código da sala" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" spellcheck="false" />
             <button id="btnJoinRoom" class="pill-btn" type="button">Entrar</button>
           </div>
           <div class="pill-row" id="onlineWait" hidden>
-            <a id="btnInviteRoom" class="pill-btn" target="_blank" rel="noopener">Mandar convite no WhatsApp</a>
+            <a id="btnInviteRoom" class="pill-btn" target="_blank" rel="noopener">Mandar o convite de novo</a>
             <button id="btnCancelRoom" class="pill-btn" type="button">Cancelar</button>
           </div>
         </div>
@@ -1012,6 +1154,9 @@
 
         </div>
         <button id="btnStartMatch" class="primary-cta" type="button">Iniciar Partida</button>
+        <div class="pill-row menu-extras">
+          <button id="btnLayout" class="pill-btn" type="button">Ajustar botões da tela</button>
+        </div>
         <button id="btnLeaveRoom" class="primary-cta" type="button" hidden>Sair da sala</button>
         <div class="pill-row menu-extras">
           <a id="btnInvite" class="pill-btn" target="_blank" rel="noopener">Convidar amigos no WhatsApp</a>
@@ -1052,6 +1197,16 @@
           <button id="btnRematch" class="primary-cta" type="button">Jogar Novamente</button>
           <button id="btnBackMenu" class="pill-btn" type="button" style="flex:0 0 auto;">Trocar Times</button>
         </div>
+      </div>
+    </div>
+
+    <div id="layoutBar" hidden>
+      <strong>Arraste cada botão para onde preferir.</strong> Toque em um deles para mudar o tamanho.
+      <div class="pill-row">
+        <button id="btnSmaller" class="pill-btn" type="button">Menor</button>
+        <button id="btnBigger" class="pill-btn" type="button">Maior</button>
+        <button id="btnLayoutReset" class="pill-btn" type="button">Padrão</button>
+        <button id="btnLayoutDone" class="pill-btn selected" type="button">Pronto</button>
       </div>
     </div>
 
@@ -1453,6 +1608,55 @@
       function menuTeams() {
         return customTeam ? [...TEAMS, customTeam] : TEAMS;
       }
+
+      // Narração do gol com a voz em português do próprio aparelho (não usa arquivo de áudio)
+      const Narrator = (() => {
+        let current = null; // mantém a referência: o Chrome pode cortar a fala sem isso
+        const synth = window.speechSynthesis;
+
+        function pickVoice() {
+          const voices = synth.getVoices();
+          const by = (re) => voices.find((v) => re.test(v.lang));
+          return by(/^pt[-_]BR/i) || by(/^pt/i) || null;
+        }
+
+        function speak(text, volume) {
+          const u = new SpeechSynthesisUtterance(text);
+          const voice = pickVoice();
+          if (!voice && synth.getVoices().length) return; // sem voz em português: fica só a torcida
+          if (voice) u.voice = voice;
+          u.lang = voice ? voice.lang : "pt-BR";
+          u.rate = 0.92;
+          u.pitch = 1.15;
+          u.volume = volume;
+          current = u;
+          synth.speak(u);
+        }
+
+        return {
+          // O iPhone só libera a voz depois de um toque; o início da partida serve para isso
+          unlock() {
+            if (!synth || !state.audioEnabled) return;
+            try {
+              speak(" ", 0);
+            } catch (_) {}
+          },
+          goal(team) {
+            if (!synth || !state.audioEnabled) return;
+            const article = team.name === "Argentina" ? "da" : "do";
+            setTimeout(() => {
+              if (!state.audioEnabled) return;
+              try {
+                synth.cancel();
+                speak("Goooooool! Gol " + article + " " + team.name + "!", 1);
+              } catch (_) {}
+            }, 300);
+          },
+          stop() {
+            if (synth) synth.cancel();
+          }
+        };
+      })();
 
       function getTeamById(id) {
         return netTeams[id] || menuTeams().find((t) => t.id === id) || TEAMS[0];
@@ -2308,6 +2512,7 @@
 
         const teamObj = getTeamById(scoringTeam === "home" ? state.homeTeamId : state.awayTeamId);
         Sound.goal();
+        Narrator.goal(teamObj);
         showBanner("GOL! " + teamObj.name.toUpperCase(), 2200);
         updateHud();
 
@@ -2483,6 +2688,7 @@
           const team = getTeamById(pens.turn === "home" ? state.homeTeamId : state.awayTeamId);
           if (pens.result === "goal") {
             Sound.goal();
+            Narrator.goal(team);
             showBanner("GOL! " + team.name.toUpperCase(), 1300);
             pens.kicker.cheer = true;
             state.netRippleRight = 1;
@@ -3511,7 +3717,7 @@
 
       function isPaused() {
         if (Net.live) return false; // no online o jogo não para
-        return state.phase === "menu" || !!document.querySelector(".modal-backdrop.open");
+        return state.phase === "menu" || editor.on || !!document.querySelector(".modal-backdrop.open");
       }
 
       function closeModals() {
@@ -3532,6 +3738,7 @@
       }
 
       function updateHud() {
+        updateHudProfile();
         const home = getTeamById(state.homeTeamId);
         const away = getTeamById(state.awayTeamId);
         setText("scoreHome", String(state.scoreHome));
@@ -3808,7 +4015,10 @@
           state.audioEnabled = !state.audioEnabled;
           e.currentTarget.classList.toggle("active", state.audioEnabled);
           e.currentTarget.textContent = state.audioEnabled ? "Som" : "Mudo";
-          if (state.audioEnabled) Sound.whistle(false);
+          if (state.audioEnabled) {
+            Sound.whistle(false);
+            Narrator.unlock();
+          } else Narrator.stop();
         });
         $("btnRotate").addEventListener("click", toggleFullscreen);
       }
@@ -3905,6 +4115,8 @@
       const ROOM_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
       const ROOM_PREFIX = "futebol-arena-pro-";
       const PEER_OPTIONS = { debug: 0 };
+      const GAME_TITLE = document.title;
+      const JOIN_LIMIT = 60000;
       const NET_PHASES = ["playing", "setpiece", "goal", "replay", "gameover"];
       const SP_TYPES = ["kickoff", "throwin", "corner", "goalkick"];
       const Net = {
@@ -3917,7 +4129,10 @@
         lastTx: 0,
         snaps: [],
         timer: null,
-        waiting: false
+        waiting: false,
+        hello: null, // amigo que chegou enquanto esta tela estava em segundo plano
+        code: "",
+        token: ""
       };
 
       function num(v, lo, hi, fallback = 0) {
@@ -3942,7 +4157,7 @@
         $("onlineWait").hidden = stage === "idle";
         $("btnInviteRoom").hidden = stage !== "hosting";
         $("roomCode").hidden = stage !== "hosting";
-        if (stage === "idle") setOnlineStatus("Cada um joga no seu aparelho. Crie uma sala e mande o código, ou entre na sala de um amigo.");
+        if (stage === "idle") setOnlineStatus("Cada um joga no seu aparelho. Convide um amigo ou entre na sala dele com o código.");
       }
 
       function loadPeerLib() {
@@ -3961,8 +4176,11 @@
 
       function closeNet() {
         clearTimeout(Net.timer);
+        const wasOnline = Net.live;
         const { conn, peer } = Net;
-        Object.assign(Net, { role: null, live: false, conn: null, peer: null, snaps: [], waiting: false });
+        Object.assign(Net, { role: null, live: false, conn: null, peer: null, snaps: [], waiting: false, hello: null, code: "", token: "" });
+        document.title = GAME_TITLE;
+        if (wasOnline) refreshMessages();
         try {
           if (conn) conn.close();
         } catch (_) {}
@@ -4012,52 +4230,89 @@
         return Array.from(bytes, (n) => ROOM_CHARS[n % ROOM_CHARS.length]).join("");
       }
 
-      async function openPeer(id) {
+      async function openPeer(id, token) {
         await loadPeerLib();
-        return id ? new window.Peer(id, PEER_OPTIONS) : new window.Peer(PEER_OPTIONS);
+        return id ? new window.Peer(id, { ...PEER_OPTIONS, token }) : new window.Peer(PEER_OPTIONS);
       }
 
-      async function createRoom(attempt = 0) {
+      function roomInviteUrl(code) {
+        const text = "Bora jogar Futebol Arena Pro comigo? Toque no link e depois em Entrar (sala " + code + "): " + GAME_URL + "#sala-" + code;
+        return "https://wa.me/?text=" + encodeURIComponent(text);
+      }
+
+      // O código nasce no toque, antes da conexão, para o WhatsApp já abrir com o convite pronto
+      function createRoom() {
         closeNet();
         Net.role = "host";
-        showOnlineStage("connecting");
-        setOnlineStatus("Criando a sala...");
-        const code = roomCode();
+        Net.code = roomCode();
+        Net.token = roomCode() + roomCode();
+        $("btnInviteFriend").href = roomInviteUrl(Net.code);
+        $("btnInviteRoom").href = roomInviteUrl(Net.code);
+        setText("roomCode", Net.code);
+        showOnlineStage("hosting");
+        setOnlineStatus("Abrindo a sala...");
+        hostRoom();
+      }
+
+      async function hostRoom() {
+        const code = Net.code;
+        const stillMine = () => Net.role === "host" && Net.code === code && !Net.live;
         let peer;
         try {
-          peer = await openPeer(ROOM_PREFIX + code);
+          peer = await openPeer(ROOM_PREFIX + code, Net.token);
         } catch (_) {
-          endOnline("O jogo online não está disponível aqui. Abra pelo link do jogo.");
+          if (stillMine()) endOnline("O jogo online não está disponível aqui. Abra pelo link do jogo.");
           return;
         }
-        if (Net.role !== "host" || Net.peer) return peer.destroy();
+        if (!stillMine() || Net.peer) return peer.destroy();
         Net.peer = peer;
         peer.on("open", () => {
-          if (Net.peer !== peer) return;
-          showOnlineStage("hosting");
-          setText("roomCode", code);
-          setOnlineStatus("Sala criada! Mande o código para o seu amigo e deixe esta tela aberta.");
-          const text = "Bora jogar Futebol Arena Pro comigo? Entre na sala " + code + ": " + GAME_URL + "#sala-" + code;
-          $("btnInviteRoom").href = "https://wa.me/?text=" + encodeURIComponent(text);
+          if (Net.peer === peer && !Net.live) setOnlineStatus("Sala aberta! Quando o seu amigo entrar, a partida começa. Volte para esta tela depois de mandar o convite.");
         });
         peer.on("connection", (conn) => {
-          if (Net.conn) {
-            conn.on("open", () => {
+          conn.on("data", (d) => {
+            if (Net.conn === conn) return onHostData(d);
+            if (!d || d.t !== "hello") return;
+            if (Net.live || Net.hello) {
               conn.send({ t: "full" });
               setTimeout(() => conn.close(), 500);
-            });
-            return;
-          }
-          Net.conn = conn;
-          conn.on("data", (d) => Net.conn === conn && onHostData(d));
+              return;
+            }
+            Net.conn = conn;
+            onHostData(d);
+          });
           conn.on("close", () => Net.conn === conn && onPeerGone());
           conn.on("error", () => Net.conn === conn && onPeerGone());
         });
         peer.on("error", (err) => {
-          if (Net.peer !== peer || Net.live) return;
-          if (err.type === "unavailable-id" && attempt < 3) createRoom(attempt + 1);
-          else endOnline(peerErrorText(err));
+          if (Net.peer !== peer || !stillMine()) return;
+          if (err.type === "browser-incompatible") return endOnline("Este navegador não consegue jogar online. Tente no Chrome ou no Safari.");
+          setOnlineStatus("Sem conexão com a sala. Tentando de novo...");
+          reviveRoom(3000);
         });
+        peer.on("disconnected", () => Net.peer === peer && stillMine() && reviveRoom(1500));
+      }
+
+      // O celular corta a conexão quando a pessoa vai para o WhatsApp: reabre a mesma sala na volta
+      function reviveRoom(delay) {
+        clearTimeout(Net.timer);
+        Net.timer = setTimeout(() => {
+          if (Net.role !== "host" || Net.live || Net.hello) return;
+          const old = Net.peer;
+          if (old && !old.disconnected && !old.destroyed) return;
+          Net.peer = null;
+          if (old) old.destroy();
+          hostRoom();
+        }, delay);
+      }
+
+      function onReturnToGame() {
+        if (document.hidden || Net.role !== "host" || Net.live) return;
+        if (Net.hello) {
+          const hello = Net.hello;
+          Net.hello = null;
+          onHostData(hello);
+        } else if (Net.peer) reviveRoom(200);
       }
 
       async function joinRoom() {
@@ -4068,6 +4323,7 @@
         }
         closeNet();
         Net.role = "guest";
+        Net.code = code;
         showOnlineStage("connecting");
         setOnlineStatus("Entrando na sala " + code + "...");
         let peer;
@@ -4077,28 +4333,58 @@
           endOnline("O jogo online não está disponível aqui. Abra pelo link do jogo.");
           return;
         }
-        if (Net.role !== "guest" || Net.peer) return peer.destroy();
+        if (Net.role !== "guest" || Net.code !== code || Net.peer) return peer.destroy();
         Net.peer = peer;
-        Net.timer = setTimeout(() => {
-          if (!Net.live) endOnline(peerErrorText(null));
-        }, 20000);
-        peer.on("open", () => {
-          if (Net.peer !== peer) return;
+        const deadline = performance.now() + JOIN_LIMIT;
+
+        // O amigo pode ainda estar no WhatsApp: tenta algumas vezes antes de desistir
+        const retry = (delay, err) => {
+          clearTimeout(Net.timer);
+          Net.timer = setTimeout(() => {
+            if (Net.peer !== peer || Net.live) return;
+            if (performance.now() > deadline) endOnline(peerErrorText(err));
+            else attempt();
+          }, delay);
+        };
+        const attempt = () => {
+          const old = Net.conn;
+          Net.conn = null;
+          if (old) old.close();
+          if (peer.disconnected && !peer.destroyed) {
+            peer.reconnect();
+            return retry(3000, null);
+          }
           const conn = peer.connect(ROOM_PREFIX + code, { reliable: true, serialization: "json" });
+          if (!conn) return retry(3000, null);
           Net.conn = conn;
           conn.on("open", () => conn.send({ t: "hello", v: 1, team: teamForNet(state.picks.home) }));
           conn.on("data", (d) => Net.conn === conn && onGuestData(d));
-          conn.on("close", () => Net.conn === conn && onPeerGone());
-          conn.on("error", () => Net.conn === conn && onPeerGone());
-        });
+          const lost = () => {
+            if (Net.conn !== conn) return;
+            if (Net.live) onPeerGone();
+            else retry(2000, null);
+          };
+          conn.on("close", lost);
+          conn.on("error", lost);
+          retry(12000, null);
+        };
+        peer.once("open", attempt);
         peer.on("error", (err) => {
-          if (Net.peer === peer && !Net.live) endOnline(peerErrorText(err));
+          if (Net.peer !== peer || Net.live) return;
+          if (err.type === "peer-unavailable") {
+            setOnlineStatus("Procurando a sala " + code + "... Confira o código e peça para o seu amigo voltar para o jogo.");
+            retry(3000, err);
+          } else if (peer.destroyed || err.type === "browser-incompatible") endOnline(peerErrorText(err));
+          else retry(3000, err);
         });
+        retry(12000, null);
       }
 
       function onPeerGone() {
         if (Net.role === "host" && !Net.live) {
           Net.conn = null; // alguém desistiu antes de começar: a sala continua aberta
+          Net.hello = null;
+          document.title = GAME_TITLE;
           return;
         }
         endOnline(Net.live ? "A conexão com o seu amigo caiu ou ele saiu da sala." : peerErrorText(null));
@@ -4113,6 +4399,7 @@
       function startOnlineMatch() {
         clearTimeout(Net.timer);
         Net.live = true;
+        refreshMessages();
         Net.snaps = [];
         Net.lastRx = performance.now();
         Net.input = { x: 0, y: 0, sprint: false };
@@ -4125,6 +4412,13 @@
         if (!d || typeof d !== "object") return;
         Net.lastRx = performance.now();
         if (d.t === "hello" && !Net.live) {
+          if (document.hidden) {
+            Net.hello = d;
+            document.title = "Seu amigo chegou! Volte para o jogo";
+            sendNet({ t: "wait" });
+            return;
+          }
+          document.title = GAME_TITLE;
           teamFromNet(teamForNet(state.picks.home), "net-home");
           teamFromNet(d.team, "net-away");
           sendNet({ t: "start", home: teamForNet(state.picks.home), away: echoTeam(netTeams["net-away"]), golden: state.goldenGoal, dur: state.duration });
@@ -4133,6 +4427,7 @@
         }
         if (!Net.live) return;
         if (d.t === "bye") return onPeerGone();
+        if (d.t === "msg") return receiveMessage(d.i);
         if (d.t === "i" || d.t === "a") {
           Net.input = { x: num(d.x, -1, 1), y: num(d.y, -1, 1), sprint: d.s === true };
         }
@@ -4196,6 +4491,12 @@
       function onGuestData(d) {
         if (!d || typeof d !== "object") return;
         Net.lastRx = performance.now();
+        if (d.t === "wait" && !Net.live) {
+          clearTimeout(Net.timer);
+          Net.timer = setTimeout(() => !Net.live && endOnline("O seu amigo não voltou para o jogo. Combine com ele e tente de novo."), 120000);
+          setOnlineStatus("Você entrou! Esperando o seu amigo voltar para o jogo...");
+          return;
+        }
         if (d.t === "full") return endOnline("Essa sala já está com dois jogadores.");
         if (d.t === "bye") return onPeerGone();
         if (d.t === "start" && !Net.live) {
@@ -4204,6 +4505,8 @@
           state.goldenGoal = d.golden === true;
           state.duration = num(d.dur, 30, 600, 120);
           startOnlineMatch();
+        } else if (d.t === "msg") {
+          receiveMessage(d.i);
         } else if (d.t === "again" && Net.live) {
           startOnlineMatch();
         } else if (d.t === "s" && Net.live) {
@@ -4259,6 +4562,7 @@
           if (homeScored) state.netRippleRight = 1;
           else state.netRippleLeft = 1;
           Sound.goal();
+          Narrator.goal(team);
           showBanner("GOL! " + team.name.toUpperCase(), 2200);
           burstConfetti(goalX, WORLD.pitchMidY, [team.primary, team.secondary, team.accent], 70);
           updateHud();
@@ -4337,7 +4641,9 @@
 
       function setupOnline() {
         showOnlineStage("idle");
-        $("btnCreateRoom").addEventListener("click", () => createRoom());
+        $("btnCreateRoom").addEventListener("click", createRoom);
+        $("btnInviteFriend").addEventListener("click", createRoom); // o link segue para o WhatsApp
+        document.addEventListener("visibilitychange", onReturnToGame);
         $("btnJoinRoom").addEventListener("click", joinRoom);
         $("btnCancelRoom").addEventListener("click", () => endOnline());
         $("roomInput").addEventListener("keydown", (e) => {
@@ -4355,6 +4661,250 @@
         readInvite();
       }
 
+      // ---------- Perfil ----------
+      // Não existe conta: foto e apelido ficam só neste aparelho e nunca são enviados
+      let profile = Store.get("profile") || {};
+
+      function profilePhoto() {
+        return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(profile.photo) ? profile.photo : "";
+      }
+
+      function profileNick() {
+        return typeof profile.nick === "string" ? profile.nick.slice(0, 12) : "";
+      }
+
+      function renderProfile() {
+        const photo = profilePhoto();
+        const img = $("profilePhoto");
+        img.hidden = !photo;
+        if (photo) img.src = photo;
+        $("btnPhoto").textContent = photo ? "Trocar foto" : "Escolher foto";
+        $("btnPhotoRemove").hidden = !photo;
+        updateHudProfile();
+      }
+
+      // Mostra a foto ao lado do time de quem está neste aparelho
+      function updateHudProfile() {
+        const photo = profilePhoto();
+        const mine = Net.live ? myTeam() : "home";
+        ["home", "away"].forEach((team) => {
+          const img = $(team === "home" ? "hudPhotoHome" : "hudPhotoAway");
+          img.hidden = !photo || team !== mine;
+          if (!img.hidden && img.getAttribute("src") !== photo) img.src = photo;
+          img.alt = profileNick() || "Sua foto";
+        });
+      }
+
+      function saveProfile() {
+        Store.set("profile", profile);
+        renderProfile();
+      }
+
+      // Recorta o centro e reduz a foto para ocupar pouco espaço
+      function loadPhoto(file) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        const fail = () => {
+          URL.revokeObjectURL(url);
+          setText("profileNote", "Não consegui abrir essa imagem. Tente outra foto.");
+        };
+        img.onload = () => {
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          if (!side) return fail();
+          const cv = document.createElement("canvas");
+          cv.width = cv.height = 128;
+          cv.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 128, 128);
+          URL.revokeObjectURL(url);
+          profile.photo = cv.toDataURL("image/jpeg", 0.85);
+          saveProfile();
+          setText("profileNote", "A foto e o apelido ficam só neste aparelho. Ninguém recebe.");
+        };
+        img.onerror = fail;
+        img.src = url;
+      }
+
+      function setupProfile() {
+        $("nickInput").value = profileNick();
+        $("nickInput").addEventListener("input", (e) => {
+          profile.nick = e.target.value.trim();
+          saveProfile();
+        });
+        $("btnPhoto").addEventListener("click", () => $("photoInput").click());
+        $("photoInput").addEventListener("change", (e) => {
+          if (e.target.files[0]) loadPhoto(e.target.files[0]);
+          e.target.value = "";
+        });
+        $("btnPhotoRemove").addEventListener("click", () => {
+          delete profile.photo;
+          saveProfile();
+        });
+        renderProfile();
+      }
+
+      // ---------- Posição e tamanho dos botões ----------
+      // Guardados neste aparelho, um ajuste para a tela em pé e outro para deitada
+      const CONTROL_IDS = ["stickZone", "btnSteal", "btnSwitch", "btnSprint", "btnShoot", "btnPass"];
+      let layouts = Store.get("layout") || {};
+      const editor = { on: false, picked: null, drag: null };
+
+      function orientationKey() {
+        return window.innerHeight > window.innerWidth ? "tall" : "wide";
+      }
+
+      function controlSetting(id) {
+        const saved = (layouts[orientationKey()] || {})[id] || {};
+        return { x: num(saved.x, -1, 1), y: num(saved.y, -1, 1), s: num(saved.s, 0.6, 1.8, 1) };
+      }
+
+      function setControl(id, value) {
+        const key = orientationKey();
+        layouts[key] = layouts[key] || {};
+        layouts[key][id] = value;
+      }
+
+      // x e y são o deslocamento em fração da tela; o botão nunca sai para fora dela
+      function applyControl(id) {
+        const el = $(id);
+        const set = controlSetting(id);
+        el.style.translate = "";
+        el.style.scale = set.s === 1 ? "" : String(set.s);
+        const r = el.getBoundingClientRect();
+        const dx = clamp(set.x * window.innerWidth, -r.left, window.innerWidth - r.right);
+        const dy = clamp(set.y * window.innerHeight, -r.top, window.innerHeight - r.bottom);
+        el.style.translate = dx || dy ? `${dx}px ${dy}px` : "";
+        return { dx, dy };
+      }
+
+      function applyLayout() {
+        CONTROL_IDS.forEach(applyControl);
+      }
+
+      function openLayoutEditor() {
+        releaseInputs();
+        closeModals();
+        editor.on = true;
+        editor.picked = null;
+        document.body.classList.add("editing-controls");
+        $("layoutBar").hidden = false;
+      }
+
+      function closeLayoutEditor() {
+        editor.on = false;
+        editor.drag = null;
+        document.body.classList.remove("editing-controls");
+        $("layoutBar").hidden = true;
+        Store.set("layout", layouts);
+        openMenu();
+      }
+
+      function resizePicked(step) {
+        const ids = editor.picked ? [editor.picked] : CONTROL_IDS;
+        ids.forEach((id) => {
+          const set = controlSetting(id);
+          set.s = Math.round(clamp(set.s + step, 0.6, 1.8) * 10) / 10;
+          setControl(id, set);
+          applyControl(id);
+        });
+      }
+
+      function setupLayoutEditor() {
+        CONTROL_IDS.forEach((id) => {
+          const el = $(id);
+          el.addEventListener("pointerdown", (e) => {
+            if (!editor.on) return;
+            e.preventDefault();
+            try { el.setPointerCapture(e.pointerId); } catch (_) {}
+            editor.picked = id;
+            const start = applyControl(id);
+            editor.drag = { id, pointerId: e.pointerId, x: e.clientX - start.dx, y: e.clientY - start.dy };
+          });
+          el.addEventListener("pointermove", (e) => {
+            const d = editor.drag;
+            if (!d || d.id !== id || d.pointerId !== e.pointerId) return;
+            const set = controlSetting(id);
+            set.x = (e.clientX - d.x) / window.innerWidth;
+            set.y = (e.clientY - d.y) / window.innerHeight;
+            setControl(id, set);
+            const real = applyControl(id);
+            set.x = real.dx / window.innerWidth;
+            set.y = real.dy / window.innerHeight;
+            setControl(id, set);
+          });
+          ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, () => (editor.drag = null)));
+        });
+        $("btnLayout").addEventListener("click", openLayoutEditor);
+        $("btnLayoutDone").addEventListener("click", closeLayoutEditor);
+        $("btnSmaller").addEventListener("click", () => resizePicked(-0.1));
+        $("btnBigger").addEventListener("click", () => resizePicked(0.1));
+        $("btnLayoutReset").addEventListener("click", () => {
+          delete layouts[orientationKey()];
+          editor.picked = null;
+          applyLayout();
+        });
+        window.addEventListener("resize", applyLayout);
+        applyLayout();
+      }
+
+      // ---------- Mensagens da partida online ----------
+      // Só frases prontas: pela rede vai apenas o número da frase, nunca texto digitado
+      const MESSAGES = ["👋 Oi!", "⚽ Bora!", "👏 Boa jogada!", "🔥 Que golaço!", "😂 Essa foi por pouco!", "😅 Foi sorte!", "🤝 Bom jogo!", "🔁 Revanche?"];
+      const chat = { lastSent: 0, lastShown: 0, muted: false, timer: null };
+
+      function showBubble(text) {
+        const el = $("msgBubble");
+        el.textContent = text;
+        el.hidden = false;
+        clearTimeout(chat.timer);
+        chat.timer = setTimeout(() => (el.hidden = true), 3000);
+      }
+
+      function toggleMessages(open) {
+        $("msgPanel").hidden = !open;
+        $("btnMsg").setAttribute("aria-expanded", String(open));
+      }
+
+      function refreshMessages() {
+        $("btnMsg").hidden = !Net.live;
+        if (!Net.live) {
+          toggleMessages(false);
+          $("msgBubble").hidden = true;
+          chat.muted = false;
+        }
+        const buttons = MESSAGES.map((m, i) => `<button type="button" class="pill-btn" data-msg="${i}">${m}</button>`);
+        buttons.push(`<button type="button" class="pill-btn" data-mute style="grid-column:1/-1">${chat.muted ? "Voltar a receber mensagens" : "Silenciar mensagens do amigo"}</button>`);
+        $("msgPanel").innerHTML = buttons.join("");
+      }
+
+      function sendMessage(i) {
+        const now = performance.now();
+        if (!Net.live || now - chat.lastSent < 2000) return;
+        chat.lastSent = now;
+        sendNet({ t: "msg", i });
+        showBubble("Você: " + MESSAGES[i]);
+      }
+
+      function receiveMessage(i) {
+        const now = performance.now();
+        if (!Net.live || chat.muted || !Number.isInteger(i) || !MESSAGES[i] || now - chat.lastShown < 1000) return;
+        chat.lastShown = now;
+        showBubble("Amigo: " + MESSAGES[i]);
+      }
+
+      function setupMessages() {
+        $("btnMsg").addEventListener("click", () => toggleMessages($("msgPanel").hidden));
+        $("msgPanel").addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          if (btn.hasAttribute("data-mute")) {
+            chat.muted = !chat.muted;
+            $("msgBubble").hidden = true;
+            refreshMessages();
+          } else sendMessage(Number(btn.dataset.msg));
+          toggleMessages(false);
+        });
+        refreshMessages();
+      }
+
       function releaseInputs() {
         state.keys.clear();
         state.held.sprintHome = false;
@@ -4370,6 +4920,9 @@
       }
 
       function setupTouch() {
+        // Primeiro toque na tela libera a voz da narração
+        window.addEventListener("click", () => Narrator.unlock(), { once: true });
+
         const zone = $("stickZone");
         const base = $("stickBase");
         const knob = $("stickKnob");
@@ -4377,6 +4930,7 @@
         function moveStick(e) {
           const r = base.getBoundingClientRect();
           const max = r.width * 0.36;
+          const size = controlSetting("stickZone").s;
           let dx = e.clientX - (r.left + r.width / 2);
           let dy = e.clientY - (r.top + r.height / 2);
           const len = Math.hypot(dx, dy);
@@ -4384,14 +4938,14 @@
             dx = (dx / len) * max;
             dy = (dy / len) * max;
           }
-          knob.style.transform = `translate(${dx}px, ${dy}px)`;
+          knob.style.transform = `translate(${dx / size}px, ${dy / size}px)`;
           const dead = len < max * 0.16;
           state.stick.dx = dead ? 0 : dx / max;
           state.stick.dy = dead ? 0 : dy / max;
         }
 
         zone.addEventListener("pointerdown", (e) => {
-          if (state.stick.pointerId !== null) return;
+          if (editor.on || state.stick.pointerId !== null) return;
           e.preventDefault();
           try { zone.setPointerCapture(e.pointerId); } catch (_) {}
           state.stick.active = true;
@@ -4417,7 +4971,7 @@
             e.preventDefault();
             try { btn.setPointerCapture(e.pointerId); } catch (_) {}
             btn.classList.add("pressed");
-            if (!isPaused()) onDown();
+            if (!isPaused() && !editor.on) onDown();
           });
           ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) =>
             btn.addEventListener(n, () => {
@@ -4464,6 +5018,10 @@
         window.addEventListener("keydown", (e) => {
           if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLInputElement && e.code !== "Escape")) return;
           if (e.code === "Escape" && !e.repeat) {
+            if (editor.on) {
+              closeLayoutEditor();
+              return;
+            }
             if ($("installModal").classList.contains("open")) {
               $("installModal").classList.remove("open");
               return;
@@ -4537,6 +5095,9 @@
         setupInvite();
         setupTeamEditor();
         setupOnline();
+        setupProfile();
+        setupLayoutEditor();
+        setupMessages();
         refreshMenu();
         setupTouch();
         setupKeyboard();

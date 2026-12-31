@@ -13,6 +13,10 @@ Também dá para baixar o `index.html` e abrir com dois cliques.
 - Online com um amigo, cada um no seu aparelho, por código de sala
 - 8 times para escolher, mais um time criado por você
 - Chute com força e mira, passe na direção que você aponta
+- Narração de gol, com a voz em português do aparelho
+- Perfil com foto e apelido, guardados só no aparelho
+- Botões da tela que você arrasta e redimensiona (menu, Ajustar botões da tela)
+- Mensagens prontas e emojis entre os jogadores no online, com opção de silenciar
 - Gol de ouro, replay dos gols e estatísticas da partida
 
 ## Controles
@@ -32,6 +36,8 @@ Esc abre o menu e pausa (no online a partida continua). No celular, use os botõ
 
 ## Como funciona o online
 
-Quem cria a sala roda a partida, e os dois aparelhos se conectam direto um ao outro (WebRTC). O encontro pelo código usa o serviço público gratuito do [PeerJS](https://peerjs.com) (licença MIT), incluído em `peerjs.min.js`. Não há conta nem conversa. Como a conexão é direta, os aparelhos trocam o endereço de rede entre si, então jogue só com quem você conhece.
+Toque em **Convidar amigo pelo WhatsApp**: o jogo cria a sala e abre o WhatsApp com o convite pronto. Depois volte para o jogo.
+
+Quem cria a sala roda a partida, e os dois aparelhos se conectam direto um ao outro (WebRTC). O encontro pelo código usa o serviço público gratuito do [PeerJS](https://peerjs.com) (licença MIT), incluído em `peerjs.min.js`. Não há conta nem conversa digitada: as mensagens são frases prontas. Como a conexão é direta, os aparelhos trocam o endereço de rede entre si, então jogue só com quem você conhece.
 
 Projeto de fã, sem vínculo com os clubes e seleções citados.
