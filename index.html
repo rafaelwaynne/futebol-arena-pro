@@ -780,6 +780,60 @@
       pointer-events: none;
     }
 
+    .friend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .friend b {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .friend small {
+      display: block;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .friend.on small {
+      color: var(--accent);
+    }
+
+    .friend .pill-btn {
+      flex: 0 0 auto;
+      min-height: 44px;
+    }
+
+    #callBox {
+      position: fixed;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 45;
+      width: min(360px, calc(100vw - 16px));
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(8, 18, 13, 0.98);
+      border: 2px solid var(--accent);
+      text-align: center;
+      font-weight: 800;
+    }
+
+    #callBox .pill-row {
+      margin-top: 10px;
+    }
+
+    #callBox .pill-btn {
+      min-height: 44px;
+    }
+
     #onlineStatus {
       margin-bottom: 10px;
     }
@@ -988,6 +1042,7 @@
         <img id="hudPhotoAway" class="avatar hud-avatar" alt="" hidden />
       </div>
 
+      <button id="btnFriends" class="top-btn" type="button" title="Amigos online" hidden>Amigos</button>
       <button id="btnMsg" class="top-btn" type="button" title="Mensagens" aria-expanded="false" hidden>Msg</button>
       <button id="btnStats" class="top-btn" type="button" title="Estatísticas">Stats</button>
       <button id="btnAudio" class="top-btn active" type="button" title="Áudio">Som</button>
@@ -998,6 +1053,14 @@
     <!-- Banner curto de evento -->
     <div id="eventBanner">
       <span id="eventBannerText">GOL!</span>
+    </div>
+
+    <div id="callBox" role="alertdialog" aria-labelledby="callText" hidden>
+      <div id="callText"></div>
+      <div class="pill-row">
+        <button id="btnAccept" class="pill-btn selected" type="button">Entrar</button>
+        <button id="btnDecline" class="pill-btn" type="button">Agora não</button>
+      </div>
     </div>
 
     <!-- Mensagens prontas da partida online -->
@@ -1069,6 +1132,27 @@
           <input id="photoInput" type="file" accept="image/*" hidden />
           <p id="profileNote" class="modal-sub" aria-live="polite">A foto e o apelido ficam só neste aparelho. Ninguém recebe.</p>
         </div>
+        <div class="section-block panel-box" id="friendsBox">
+          <div class="section-label" id="friendsTitle">Amigos online</div>
+          <div id="friendList"></div>
+          <p id="friendsNote" class="modal-sub" aria-live="polite"></p>
+          <div class="pill-row">
+            <button id="btnFriendsOn" class="pill-btn" type="button">Ligar lista de amigos</button>
+          </div>
+          <div id="friendsSetup" hidden>
+            <p class="modal-sub">Seu código de amigo: <strong id="myCode" class="room-code" style="display:block;font-size:24px;letter-spacing:4px;"></strong></p>
+            <div class="pill-row">
+              <input id="friendName" class="text-field" type="text" maxlength="12" placeholder="Apelido do amigo" aria-label="Apelido do amigo" autocomplete="off" spellcheck="false" />
+              <input id="friendCode" class="text-field" type="text" maxlength="8" placeholder="Código dele" aria-label="Código do amigo" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              <button id="btnAddFriend" class="pill-btn" type="button">Adicionar</button>
+            </div>
+            <div class="pill-row menu-extras">
+              <a id="btnSendCode" class="pill-btn" target="_blank" rel="noopener">Mandar meu código no WhatsApp</a>
+              <button id="btnFriendsOff" class="pill-btn" type="button">Ficar invisível</button>
+            </div>
+          </div>
+        </div>
+
         <div class="section-block">
           <div class="section-label">Modo de Jogo</div>
           <div class="pill-row" id="modeOptions">
@@ -4905,6 +4989,198 @@
         refreshMessages();
       }
 
+      // ---------- Amigos online ----------
+      // Sem cadastro nem lista pública. Cada aparelho tem um código; só aparece como online para
+      // quem está na sua lista. Os apelidos dos amigos são os que você digitou, nunca vêm da rede.
+      const USER_PREFIX = "futebol-arena-pro-u-";
+      const MAX_FRIENDS = 20;
+      const CODE_RE = /^[A-HJKMNP-Z2-9]{8}$/;
+      const Friends = { peer: null, online: new Map(), timer: null, caller: null };
+      const saved = Store.get("friends") || {};
+      const social = {
+        on: saved.on === true,
+        code: CODE_RE.test(saved.code) ? saved.code : "",
+        token: typeof saved.token === "string" ? saved.token : "",
+        list: (Array.isArray(saved.list) ? saved.list : [])
+          .filter((f) => f && CODE_RE.test(f.code))
+          .slice(0, MAX_FRIENDS)
+          .map((f) => ({ code: f.code, name: cleanNick(f.name) }))
+      };
+
+      function cleanNick(v) {
+        return String(v || "").replace(/[^\p{L}\p{N} ]/gu, "").trim().slice(0, 12) || "Amigo";
+      }
+
+      function saveSocial() {
+        Store.set("friends", social);
+      }
+
+      function friendByPeer(peerId) {
+        return social.list.find((f) => USER_PREFIX + f.code === peerId);
+      }
+
+      function isOnline(code) {
+        return performance.now() - (Friends.online.get(code) || -1e9) < 25000;
+      }
+
+      function renderFriends() {
+        const count = social.on ? social.list.filter((f) => isOnline(f.code)).length : 0;
+        $("btnFriends").hidden = !social.on;
+        setText("btnFriends", "Amigos " + count);
+        setText("friendsTitle", social.on ? "Amigos online: " + count : "Amigos online");
+        $("btnFriendsOn").parentElement.hidden = social.on;
+        $("friendsSetup").hidden = !social.on;
+        if (!social.on) {
+          $("friendList").innerHTML = "";
+          setText("friendsNote", "Veja quando seus amigos estão no jogo. Só aparece para quem você adicionar.");
+          return;
+        }
+        setText("myCode", social.code);
+        const text = "Me adiciona no Futebol Arena Pro! Meu código de amigo é " + social.code + ". Jogo: " + GAME_URL;
+        $("btnSendCode").href = "https://wa.me/?text=" + encodeURIComponent(text);
+        const list = [...social.list].sort((a, b) => isOnline(b.code) - isOnline(a.code));
+        // Os apelidos passaram por cleanNick: só letras, números e espaços
+        $("friendList").innerHTML = list
+          .map((f) => {
+            const on = isOnline(f.code);
+            return `<div class="friend${on ? " on" : ""}"><b>${f.name}<small>${on ? "● online" : "offline"}</small></b>${on ? `<button type="button" class="pill-btn selected" data-call="${f.code}">Chamar</button>` : ""}<button type="button" class="pill-btn" data-remove="${f.code}" aria-label="Remover ${f.name}">Remover</button></div>`;
+          })
+          .join("");
+        setText("friendsNote", list.length ? "Os dois precisam se adicionar para um ver o outro." : "Mande seu código para um amigo e adicione o código dele.");
+      }
+
+      // Abre uma conexão curta com o amigo, envia uma mensagem e fecha
+      function tellFriend(code, msg) {
+        const peer = Friends.peer;
+        if (!peer || peer.destroyed || !peer.open) return;
+        const conn = peer.connect(USER_PREFIX + code, { reliable: true, serialization: "json" });
+        if (!conn) return;
+        const close = () => conn.close();
+        const limit = setTimeout(close, 9000);
+        conn.on("open", () => conn.send(msg));
+        conn.on("data", (d) => {
+          if (d && d.t === "here") {
+            Friends.online.set(code, performance.now());
+            renderFriends();
+          }
+          clearTimeout(limit);
+          close();
+        });
+      }
+
+      function pingFriends() {
+        if (!social.on || document.hidden || Net.live) return;
+        social.list.forEach((f) => tellFriend(f.code, { t: "ping" }));
+        renderFriends();
+      }
+
+      function onFriendData(conn, d) {
+        const friend = friendByPeer(conn.peer);
+        if (!friend || !d) return conn.close(); // quem não está na lista não recebe resposta
+        Friends.online.set(friend.code, performance.now());
+        if (d.t === "call" && /^[A-Z2-9]{5}$/.test(d.room) && !Net.live) {
+          Friends.caller = { room: d.room };
+          setText("callText", friend.name + " chamou você para jogar!");
+          $("callBox").hidden = false;
+          Sound.whistle(false);
+        }
+        conn.send({ t: "here" });
+        renderFriends();
+      }
+
+      async function startPresence() {
+        clearInterval(Friends.timer);
+        if (!social.on || Friends.peer) return;
+        try {
+          await loadPeerLib();
+        } catch (_) {
+          setText("friendsNote", "A lista de amigos não funciona aqui. Abra pelo link do jogo.");
+          return;
+        }
+        if (!social.on || Friends.peer) return;
+        const peer = new window.Peer(USER_PREFIX + social.code, { ...PEER_OPTIONS, token: social.token });
+        Friends.peer = peer;
+        peer.on("open", pingFriends);
+        peer.on("connection", (conn) => conn.on("data", (d) => onFriendData(conn, d)));
+        peer.on("disconnected", () => setTimeout(() => Friends.peer === peer && !peer.destroyed && peer.disconnected && peer.reconnect(), 4000));
+        peer.on("error", (err) => {
+          if (err.type === "peer-unavailable") return; // amigo offline
+          if (Friends.peer === peer && peer.destroyed) Friends.peer = null;
+        });
+        clearInterval(Friends.timer);
+        Friends.timer = setInterval(() => (Friends.peer ? pingFriends() : startPresence()), 10000);
+      }
+
+      function stopPresence() {
+        clearInterval(Friends.timer);
+        const peer = Friends.peer;
+        Friends.peer = null;
+        Friends.online.clear();
+        if (peer) peer.destroy();
+        $("callBox").hidden = true;
+      }
+
+      function setupFriends() {
+        $("btnFriendsOn").addEventListener("click", () => {
+          if (!social.code) social.code = roomCode() + roomCode().slice(0, 3);
+          if (!social.token) social.token = roomCode() + roomCode();
+          social.on = true;
+          saveSocial();
+          renderFriends();
+          startPresence();
+        });
+        $("btnFriendsOff").addEventListener("click", () => {
+          social.on = false;
+          saveSocial();
+          stopPresence();
+          renderFriends();
+        });
+        $("btnAddFriend").addEventListener("click", () => {
+          const code = $("friendCode").value.trim().toUpperCase();
+          if (!CODE_RE.test(code) || code === social.code) {
+            setText("friendsNote", "Confira o código do amigo: são 8 letras e números.");
+            return;
+          }
+          if (!friendByPeer(USER_PREFIX + code) && social.list.length >= MAX_FRIENDS) {
+            setText("friendsNote", "Sua lista está cheia (20 amigos).");
+            return;
+          }
+          social.list = social.list.filter((f) => f.code !== code).concat({ code, name: cleanNick($("friendName").value) });
+          $("friendCode").value = "";
+          $("friendName").value = "";
+          saveSocial();
+          renderFriends();
+          pingFriends();
+        });
+        $("friendList").addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          if (btn.dataset.remove) {
+            social.list = social.list.filter((f) => f.code !== btn.dataset.remove);
+            saveSocial();
+            renderFriends();
+          } else if (btn.dataset.call) {
+            setMenuMode("online");
+            createRoom();
+            tellFriend(btn.dataset.call, { t: "call", room: Net.code });
+            setText("friendsNote", "Chamado enviado. Espere o seu amigo entrar.");
+          }
+        });
+        $("btnAccept").addEventListener("click", () => {
+          $("callBox").hidden = true;
+          if (!Friends.caller || Net.live) return;
+          openMenu();
+          setMenuMode("online");
+          $("roomInput").value = Friends.caller.room;
+          joinRoom();
+        });
+        $("btnDecline").addEventListener("click", () => ($("callBox").hidden = true));
+        $("btnFriends").addEventListener("click", openMenu);
+        document.addEventListener("visibilitychange", pingFriends);
+        renderFriends();
+        startPresence();
+      }
+
       function releaseInputs() {
         state.keys.clear();
         state.held.sprintHome = false;
@@ -5098,6 +5374,7 @@
         setupProfile();
         setupLayoutEditor();
         setupMessages();
+        setupFriends();
         refreshMenu();
         setupTouch();
         setupKeyboard();
