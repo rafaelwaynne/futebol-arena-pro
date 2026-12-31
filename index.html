@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1510" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Futebol Arena" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Futebol Arena Pro 5v5</title>
   <meta name="claude:search" content="Jogo de futebol 5 contra 5 em 2.5D, em português, para jogar no navegador. Uma pessoa contra a IA ou duas no mesmo teclado, com toque ou teclado, escolha de times, gol de ouro, replay e estatísticas. Visual de estádio verde-escuro à noite. Soccer arcade game." />
   <style>
@@ -607,6 +611,26 @@
       }
     }
 
+    .install-btn {
+      width: 100%;
+      margin-top: 10px;
+      min-height: 44px;
+    }
+
+    .install-steps {
+      padding-left: 22px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .install-steps li {
+      margin-bottom: 8px;
+    }
+
+    #installModal {
+      z-index: 40;
+    }
+
     #safeFallback {
       display: none;
       position: fixed;
@@ -768,6 +792,7 @@
         </div>
 
         <button id="btnStartMatch" class="primary-cta" type="button">Iniciar Partida</button>
+        <button id="btnInstall" class="pill-btn install-btn" type="button">Adicionar à tela inicial</button>
         <div class="help-foot">
           Toque: <strong>MOVER</strong> à esquerda · <strong>ROUBAR</strong> + ações à direita · Teclado P1: <strong>WASD</strong> + <strong>Z</strong> (Passe), <strong>X/Espaço</strong> (Chute), <strong>Shift</strong> (Sprint), <strong>Q</strong> (Trocar), <strong>E/C</strong> (Roubar) · P2: <strong>Setas</strong> + <strong>K/L/;/./M</strong>.
         </div>
@@ -803,6 +828,18 @@
           <button id="btnRematch" class="primary-cta" type="button">Jogar Novamente</button>
           <button id="btnBackMenu" class="pill-btn" type="button" style="flex:0 0 auto;">Trocar Times</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: passo a passo para adicionar à tela inicial -->
+    <div id="installModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+      <div class="modal-card" style="max-width:420px;">
+        <div class="modal-header">
+          <div id="installTitle" class="modal-title">Adicionar à tela inicial</div>
+          <button id="btnCloseInstall" class="top-btn" type="button">Fechar</button>
+        </div>
+        <ol id="installSteps" class="install-steps"></ol>
+        <div class="help-foot">Abriu pelo WhatsApp e não achou a opção? Abra o link no Safari (iPhone) ou no Chrome (Android).</div>
       </div>
     </div>
 
@@ -2579,6 +2616,65 @@
         }
       }
 
+      // Adicionar à tela inicial: usa a instalação do navegador ou mostra o passo a passo
+      function setupInstall() {
+        const btn = $("btnInstall");
+        const modal = $("installModal");
+        let installPrompt = null;
+
+        const installed =
+          navigator.standalone === true || window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+        if (installed) btn.style.display = "none";
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          installPrompt = e;
+        });
+        window.addEventListener("appinstalled", () => {
+          installPrompt = null;
+          btn.style.display = "none";
+          modal.classList.remove("open");
+        });
+
+        function getSteps() {
+          const ua = navigator.userAgent;
+          const isIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+          if (isIos) {
+            return [
+              "Toque no botão Compartilhar do navegador (o quadrado com a seta para cima).",
+              "Role a lista e toque em “Adicionar à Tela de Início”.",
+              "Toque em “Adicionar”."
+            ];
+          }
+          if (/Android/.test(ua)) {
+            return [
+              "Toque no menu do navegador (os três pontinhos).",
+              "Toque em “Adicionar à tela inicial” ou “Instalar app”.",
+              "Confirme."
+            ];
+          }
+          return [
+            "No Chrome ou no Edge, abra o menu do navegador (os três pontinhos).",
+            "Procure a opção de instalar a página como app ou de criar atalho.",
+            "Confirme."
+          ];
+        }
+
+        btn.addEventListener("click", async () => {
+          if (installPrompt) {
+            const promptEvent = installPrompt;
+            installPrompt = null; // o navegador só deixa usar uma vez
+            try {
+              await promptEvent.prompt();
+              return;
+            } catch (_) {}
+          }
+          $("installSteps").innerHTML = getSteps().map((t) => `<li>${t}</li>`).join("");
+          modal.classList.add("open");
+        });
+        $("btnCloseInstall").addEventListener("click", () => modal.classList.remove("open"));
+      }
+
       function releaseInputs() {
         state.keys.clear();
         state.held.sprintHome = false;
@@ -2684,6 +2780,10 @@
         window.addEventListener("keydown", (e) => {
           if (e.ctrlKey || e.metaKey || e.altKey) return;
           if (e.code === "Escape" && !e.repeat) {
+            if ($("installModal").classList.contains("open")) {
+              $("installModal").classList.remove("open");
+              return;
+            }
             if (statsModal.classList.contains("open")) $("btnCloseStats").click();
             else if (!menuModal.classList.contains("open")) openMenu();
             else if (hasLiveMatch()) menuModal.classList.remove("open");
@@ -2738,6 +2838,7 @@
         createPlayers();
         renderTeamPickers();
         setupMenus();
+        setupInstall();
         setupTouch();
         setupKeyboard();
         updateHud();
